@@ -21,7 +21,7 @@ export class AdminExcelTemplatesComponent {
 
   templates: any[] = [];
   selectedFile!: File;
-  templateType: string = 'profile-template';
+  templateType: string = '';
   isUploading = false;
   operationType: string = 'upload';
   isGridLoading = false;
@@ -32,7 +32,7 @@ export class AdminExcelTemplatesComponent {
 
   getTemplates() {
     this.isGridLoading = true;
-    this.httpClient.get<any[]>(`${this.baseUrl}/api/v1/user-service/admin/get-excel-templates`)
+    this.httpClient.get<any[]>(`${this.baseUrl}/api/v1/user-service/admin/get-file-templates`)
       .subscribe(res => {
         this.templates = res;
         this.isGridLoading = false;
@@ -49,7 +49,7 @@ export class AdminExcelTemplatesComponent {
 
   openUpdate(template: any) {
     this.operationType = 'update';
-    this.templateType = 'profile-template';
+    this.templateType = '';
     this.showUploadModal = true;
   }
 
@@ -65,11 +65,11 @@ export class AdminExcelTemplatesComponent {
     this.isUploading = true;
 
     const formData = new FormData();
-    formData.append('type', this.templateType);
+    formData.append('fileName', this.templateType);
     formData.append('operation', this.operationType);
     formData.append('file', this.selectedFile);
 
-    this.httpClient.post(`${this.baseUrl}/api/v1/user-service/admin/excel-template/upload`, formData)
+    this.httpClient.post(`${this.baseUrl}/api/v1/user-service/admin/file-template/upload`, formData)
       .subscribe({
         next: () => {
           this.getTemplates();
@@ -112,7 +112,7 @@ export class AdminExcelTemplatesComponent {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = template.excelType + '.xlsx';
+    a.download = template.excelType;
     a.click();
     window.URL.revokeObjectURL(url);
   }

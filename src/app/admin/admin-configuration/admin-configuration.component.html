@@ -75,6 +75,15 @@
       Manage
     </button>
   </div>
+
+  <!-- Config Card 9 -->
+  <div class="config-card">
+    <h3>Agents Bulk upload</h3>
+    <p>Add agents in bulk via CSV file</p>
+    <button class="config-btn primary" [routerLink]="'/admin/configuration/agents-bulk-upload'">
+      Upload
+    </button>
+  </div>
 </div>
 
 <div class="expired-section" *ngIf="showExpiredNotifications">

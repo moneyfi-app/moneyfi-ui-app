@@ -1,0 +1,213 @@
+<main class="upload-page">
+  <div class="page-toolbar">
+    <a class="back-link" routerLink="/admin/configuration">
+      <span aria-hidden="true">&larr;</span>
+      Back to configuration
+    </a>
+    <button
+      *ngIf="!showHistory"
+      class="back-link history-open"
+      type="button"
+      aria-expanded="false"
+      aria-label="Open upload history"
+      (click)="toggleHistory()"
+    >
+      History
+    </button>
+  </div>
+
+  <div class="content-layout" [class.with-history]="showHistory">
+    <section class="upload-card" aria-labelledby="page-title">
+    <div class="page-icon" aria-hidden="true">↑</div>
+    <p class="eyebrow">ADMIN CONFIGURATION</p>
+    <h1 id="page-title">Agents bulk upload</h1>
+    <p class="intro">
+      Add customer care agents in one go by uploading a CSV file.
+    </p>
+
+    <div class="role-summary">
+      <span class="role-indicator" aria-hidden="true"></span>
+      <span class="role-label">Agent role</span>
+      <strong>Customer Care</strong>
+      <code>CUSTOMER_CARE</code>
+    </div>
+
+    <div class="file-picker">
+      <input
+        #fileInput
+        id="agent-csv"
+        class="visually-hidden"
+        type="file"
+        accept=".csv,text/csv"
+        (change)="onFileSelected($event)"
+        [disabled]="isUploading"
+      />
+
+      <ng-container *ngIf="!selectedFile; else selectedFileView">
+        <label class="picker-prompt" for="agent-csv">
+          <span class="upload-icon" aria-hidden="true">↑</span>
+          <span class="picker-title">Choose a CSV file</span>
+          <span class="picker-hint">Browse your device to select the upload file</span>
+          <span class="browse-button">Browse files</span>
+        </label>
+      </ng-container>
+
+      <ng-template #selectedFileView>
+        <div class="selected-file">
+          <span class="file-icon" aria-hidden="true">CSV</span>
+          <div class="file-details">
+            <strong>{{ selectedFile?.name }}</strong>
+            <span>{{ selectedFile?.size | number }} bytes</span>
+          </div>
+          <button
+            class="remove-file"
+            type="button"
+            aria-label="Remove selected file"
+            [disabled]="isUploading"
+            (click)="clearFile(fileInput)"
+          >
+            &times;
+          </button>
+        </div>
+      </ng-template>
+    </div>
+
+    <p class="file-note">
+      CSV files only. If the selected filename does not end in .csv, that extension will be appended.
+      The file contents are not converted.
+    </p>
+
+    <button
+      class="submit-button"
+      type="button"
+      [disabled]="!selectedFile || isUploading"
+      (click)="uploadFile()"
+    >
+      <span *ngIf="isUploading" class="spinner" aria-hidden="true"></span>
+      {{ isUploading ? 'Starting upload...' : 'Upload agents' }}
+    </button>
+
+    <div *ngIf="uploadId" class="success-panel" role="status">
+      <strong>Upload started</strong>
+      <span>Track this batch with upload ID:</span>
+      <code>{{ uploadId }}</code>
+    </div>
+    </section>
+
+    <section
+      *ngIf="showHistory"
+      @historyPanel
+      class="history-card"
+      aria-labelledby="history-title"
+    >
+      <div class="history-heading">
+        <div>
+          <p class="eyebrow">UPLOAD MONITORING</p>
+          <h2 id="history-title">Error report history</h2>
+        </div>
+        <div class="history-heading-actions">
+          <span class="report-count">{{ totalCount }} reports</span>
+          <button
+            class="history-close"
+            type="button"
+            aria-label="Close upload history"
+            (click)="toggleHistory()"
+          >
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="history-filters">
+        <div class="date-field">
+          <label for="history-start">Start time</label>
+          <input id="history-start" type="datetime-local" step="1" [(ngModel)]="startDate" />
+        </div>
+        <div class="date-field">
+          <label for="history-end">End time</label>
+          <input id="history-end" type="datetime-local" step="1" [(ngModel)]="endDate" />
+        </div>
+        <button
+          class="filter-button"
+          type="button"
+          [disabled]="isHistoryLoading"
+          (click)="searchErrorReports()"
+        >
+          {{ isHistoryLoading ? 'Loading...' : 'Apply' }}
+        </button>
+      </div>
+
+      <p *ngIf="historyError" class="history-message error-message" role="alert">
+        {{ historyError }}
+      </p>
+      <div *ngIf="isHistoryLoading" class="history-message">Loading error reports...</div>
+      <div
+        *ngIf="!isHistoryLoading && !historyError && errorReports.length === 0"
+        class="history-message empty-message"
+      >
+        No failed upload reports found for this time range.
+      </div>
+
+      <div class="history-table-wrap" *ngIf="!isHistoryLoading && !historyError && errorReports.length > 0">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th [attr.aria-sort]="sortOrder === 'ASC' ? 'ascending' : 'descending'">
+                <button class="sort-button" type="button" (click)="toggleSortOrder()">
+                  Created at
+                  <span aria-hidden="true">{{ sortOrder === 'ASC' ? '↑' : '↓' }}</span>
+                </button>
+              </th>
+              <th>Upload ID</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let report of errorReports">
+              <td class="created-time">{{ report.time | date:'medium' }}</td>
+              <td>
+                <button
+                  class="upload-id-link"
+                  type="button"
+                  [disabled]="isDownloadingReport(report.uploadId)"
+                  [attr.aria-label]="'Download Excel error report for upload ' + report.uploadId"
+                  (click)="downloadErrorReport(report.uploadId)"
+                >
+                  <code class="upload-id">{{ report.uploadId }}</code>
+                  <span class="download-hint">
+                    <span aria-hidden="true">{{ isDownloadingReport(report.uploadId) ? '…' : '↓' }}</span>
+                    {{ isDownloadingReport(report.uploadId) ? 'Preparing' : 'Excel report' }}
+                  </span>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="history-pagination" *ngIf="!historyError">
+        <span>Total: {{ totalCount }}</span>
+        <div class="pagination-controls">
+          <button type="button" (click)="previousPage()" [disabled]="offset === 0 || isHistoryLoading">
+            Previous
+          </button>
+          <span>{{ startRecord }} - {{ endRecord }}</span>
+          <button
+            type="button"
+            (click)="nextPage()"
+            [disabled]="offset + limit >= totalCount || isHistoryLoading"
+          >
+            Next
+          </button>
+        </div>
+        <label class="page-size">
+          <span class="visually-hidden">Reports per page</span>
+          <select [(ngModel)]="limit" (change)="changeLimit()">
+            <option [ngValue]="10">10</option>
+            <option [ngValue]="20">20</option>
+            <option [ngValue]="50">50</option>
+          </select>
+        </label>
+      </div>
+    </section>
+  </div>
+</main>
